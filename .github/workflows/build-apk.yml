@@ -1,0 +1,135 @@
+name: Build APK & Send to Telegram
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build SH DOWNLODER APK
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses || true
+
+      - name: Prepare debug keystore
+        run: |
+          if [ -s "debug.keystore.base64" ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore && echo "Restored debug.keystore from debug.keystore.base64" || rm -f debug.keystore
+          fi
+          if [ ! -s "debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Generated temporary debug.keystore"
+          fi
+
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x gradlew
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Locate built APK
+        id: apk
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "No APK found!"
+            exit 1
+          fi
+          TARGET_APK="app/build/outputs/apk/debug/SH-DOWNLODER-debug.apk"
+          if [ "$APK_PATH" != "$TARGET_APK" ]; then
+            cp "$APK_PATH" "$TARGET_APK"
+          fi
+          SIZE_BYTES=$(stat -c%s "$TARGET_APK")
+          SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $SIZE_BYTES / (1024*1024)}")
+          echo "path=$TARGET_APK" >> "$GITHUB_OUTPUT"
+          echo "size_bytes=$SIZE_BYTES" >> "$GITHUB_OUTPUT"
+          echo "size_mb=$SIZE_MB" >> "$GITHUB_OUTPUT"
+          echo "Built APK: $TARGET_APK (${SIZE_MB} MB)"
+
+      - name: Upload APK as GitHub Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SH-DOWNLODER-APK
+          path: ${{ steps.apk.outputs.path }}
+          retention-days: 30
+
+      - name: Send APK to Telegram Bot
+        if: github.event_name != 'pull_request'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+          APK_SIZE_BYTES: ${{ steps.apk.outputs.size_bytes }}
+          APK_SIZE_MB: ${{ steps.apk.outputs.size_mb }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID secret is not set. Skipping Telegram upload."
+            exit 0
+          fi
+
+          CAPTION="$(printf "✅ <b>SH DOWNLODER APK Ready!</b>\n📦 Size: %s MB\n🔖 Repo: <code>%s</code>\n🌿 Branch: <code>%s</code>\n🔗 Build: %s" \
+            "$APK_SIZE_MB" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$RUN_URL")"
+
+          # Telegram Bot API direct upload limit is 50 MB
+          if [ "$APK_SIZE_BYTES" -le 52428800 ]; then
+            curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendDocument" \
+              -F chat_id="${TELEGRAM_CHAT_ID}" \
+              -F document=@"${APK_PATH}" \
+              -F parse_mode="HTML" \
+              -F caption="${CAPTION}"
+            echo "APK sent to Telegram successfully!"
+          else
+            FALLBACK_TEXT="$(printf "%s\n⚠️ APK is over 50 MB Telegram limit — download it from GitHub Artifacts." "$CAPTION")"
+            curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              -d chat_id="${TELEGRAM_CHAT_ID}" \
+              -d parse_mode="HTML" \
+              --data-urlencode text="${FALLBACK_TEXT}"
+            echo "APK exceeds 50 MB; sent download link notification to Telegram."
+          fi
+
+      - name: Notify Telegram on Build Failure
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            exit 0
+          fi
+          FAIL_TEXT="$(printf "❌ <b>SH DOWNLODER APK Build Failed!</b>\n🔖 Repo: <code>%s</code>\n🌿 Branch: <code>%s</code>\n🔗 Logs: %s" \
+            "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$RUN_URL")"
+          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            -d chat_id="${TELEGRAM_CHAT_ID}" \
+            -d parse_mode="HTML" \
+            --data-urlencode text="${FAIL_TEXT}"
