@@ -1,0 +1,6 @@
+{
+  "name": "SH DOWNLODER",
+  "description": "SH Video Downloader for YouTube, TikTok, Facebook, and Pinterest with vibrant neon lighting UI, smooth animations, library history, and built-in player.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

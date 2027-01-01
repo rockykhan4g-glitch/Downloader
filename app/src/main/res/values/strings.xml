@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">SH DOWNLODER</string>
+    <string name="app_subtitle">SH VIDEO DOWNLOADER</string>
+    <string name="quick_paste_title">Quick Link Engine</string>
+    <string name="quick_paste_hint">Paste video link here…</string>
+    <string name="channels_title">Channels</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_history">Library</string>
+    <string name="nav_lighting">Lighting</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_paste">Paste from clipboard</string>
+    <string name="cd_clear">Clear text</string>
+    <string name="cd_delete">Delete video</string>
+    <string name="cd_info">App information</string>
+    <string name="cd_play_pause">Play or pause</string>
+    <string name="cd_hero_banner">SH Downloader hero banner</string>
+    <string name="cd_empty_library">Empty library illustration</string>
+    <string name="cd_cancel_download">Cancel download</string>
+    <string name="cd_share">Share video</string>
+    <string name="cd_seek_back">Rewind 10 seconds</string>
+    <string name="cd_seek_forward">Forward 10 seconds</string>
+    <string name="cd_app_logo">SH Downloader logo</string>
+    <string name="action_go">GO</string>
+    <string name="action_start_download">START DOWNLOAD</string>
+    <string name="action_downloading">DOWNLOADING…</string>
+    <string name="action_play_now">Play Now</string>
+    <string name="action_new_download">New Link</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="action_explore">Explore Channels</string>
+    <string name="action_got_it">Got It</string>
+    <string name="empty_library_title">Your Library is Empty</string>
+    <string name="empty_library_subtitle">Paste any YouTube, TikTok, Facebook, or Pinterest link to save HD videos and watch them offline in the built-in player.</string>
+    <string name="info_dialog_title">SH DOWNLODER</string>
+    <string name="info_dialog_body">Fast, colorful video downloader with live ambient lighting modes, glowing glass cards, auto platform detection, offline library, and built-in HD player.</string>
+    <string name="info_dialog_note">Saved videos are added to Movies/SHDownloader in your device gallery so you can replay or delete them anytime.</string>
+</resources>
